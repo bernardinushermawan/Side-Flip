@@ -903,7 +903,7 @@ public final class sideflip
 			{
 				try 
 				{ 
-					long v=eval(0, 3, -INF-1, INF+1);
+					long v=eval(0, 4, -INF-1, INF+1);
 					System.out.println(Arrays.toString(bestMove)+": "+v+"\n---"); 
 				} 
 				catch(Exception e) { }
@@ -932,21 +932,17 @@ public final class sideflip
 		}
 		int pieceDiff = currentP-opponentP;
 		
-		int[] currentBest2Moves = getBest2Moves(turn);
-		int[] opponentBest2Moves = getBest2Moves(3-turn);
+		int[] best2Moves = getBest2Moves();
 		
-		int currentPotential = currentBest2Moves[0] + currentBest2Moves[1];
-		int opponentPotential = opponentBest2Moves[0] + opponentBest2Moves[1];
 		
-		int advantage = currentPotential-opponentPotential;
-		
-		return pieceDiff * 100 + advantage * 20;
+		return pieceDiff * 100 + best2Moves[0] + best2Moves[1];
 	}
 	
-	private int countFlips(int x, int y, int player)
+	private int[] countAdjPieces(int x, int y)
 	{
-		int opponent = 3-player;
-		int flips = 0;
+		int current = 0;
+		int opponent = 0;
+		int[] adjPieces = new int[2];
 		for(int dr=-1; dr<=1; dr++) for(int dc=-1; dc<=1; dc++)
 		{
 			if(dr==0 && dc==0) continue;
@@ -954,47 +950,36 @@ public final class sideflip
 			int nc = x+dc;
 			
 			if(nr<0 || nr>n-1 || nc<0 || nc>n-1) continue;
-			if(boardState[nr][nc]==opponent) flips++;
+			if(boardState[nr][nc]==3-turn) opponent++;
+			else if(boardState[nr][nc]==turn) current++;
 		}
-		return flips;
+		adjPieces[0] = current;
+		adjPieces[1] = opponent;
+		return adjPieces;
 	}
 	
-	private int[] getBest2Moves(int player)
+	private int[] getBest2Moves()
 	{
 		int best1 = 0;
 		int best2 = 0;
+		int[] adjPieces = new int[2];
 		int[] best2Moves = new int[2];
 		for(int r=0; r<n; r++) for(int c=0; c<n; c++)
 		{
-			if(boardState[r][c]==0) continue;
-			if(boardState[r][c]==turn)
+			if(boardState[r][c]==0)
 			{
-
-				for(int dr=-2; dr<=-2; dr++) for(int dc=-2; dc<=-2; dc++)
+				adjPieces = countAdjPieces(c, r);
+				if(adjPieces[0]==0 || adjPieces[1]==0) continue;
+				int total = adjPieces[0]+adjPieces[1];
+				if(total>best1)
 				{
-					if(dr==0 && dc==0) continue;
-					int nr = r+dr;
-					int nc = c+dc;
-					if(nr<0 || nr>n-1 || nc<0 || nc>n-1 || boardState[nr][nc]!=0) continue;
-					
-					int distance = Math.max(Math.abs(nr), Math.abs(nc));
-					int numFlips = countFlips(nc, nr, turn);
-					if(distance==2 && numFlips==0) continue;
-					
-					int moveScore = 2 * numFlips;
-					if(distance==1) moveScore+=1;
-					
-					if(moveScore>best1)
-					{
-						best2 = best1;
-						best1 = moveScore;
-					}
-					else if(moveScore>best2)
-					{
-						best2 = moveScore;
-					}
+					best2 = best1;
+					best1 = total;
+					continue;
 				}
+				if(total>best2) best2 = total;
 			}
+			
 		}
 		best2Moves[0] = best1;
 		best2Moves[1] = best2;
