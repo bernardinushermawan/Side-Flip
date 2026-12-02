@@ -33,6 +33,16 @@ public final class sideflip
 	private final JRadioButton input2Player = new JRadioButton("2 Player");
 	private final JRadioButton input1Player = new JRadioButton("1 Player");
 	private final JRadioButton input0Player = new JRadioButton("0 Player");
+	private final JLabel comp1 = new JLabel("Comp 1");
+	private final JLabel comp2 = new JLabel("Comp 2");
+	private final JCheckBox hashTable1 = new JCheckBox("Hash Table", true);
+	private final JCheckBox hashTable2 = new JCheckBox("Hash Table", true);
+	private final JCheckBox alphaBeta1 = new JCheckBox("Alpha Beta", true);
+	private final JCheckBox alphaBeta2 = new JCheckBox("Alpha Beta", true);
+	private final JCheckBox posEval1 = new JCheckBox("Pos Eval", true);
+	private final JCheckBox posEval2 = new JCheckBox("Pos Eval", true);
+	private final JCheckBox qSearch1 = new JCheckBox("Q Search", true);
+	private final JCheckBox qSearch2 = new JCheckBox("Q Search", true);
 	private final JTextField inputn = new JTextField(7);
 	
 	private final int cellwidth = 49;
@@ -59,6 +69,23 @@ public final class sideflip
 	
 	private boolean computerOn = false;
 	private int computerTurn = -1;
+	private int maxdepth = 4;
+	
+	private boolean[] isHashTable = new boolean[3];
+	private boolean[] isAlphaBeta = new boolean[3];
+	private boolean[] isPosEval = new boolean[3];
+	private boolean[] isQSearch = new boolean[3];
+
+	
+	private int hash1;
+	private long hash2;
+	private int[][][] randH1;
+	private long[][][] randH2;
+	
+	private static int hm1 = 1000003;
+	private long[][]H;
+	
+	private int nodeCount=0;
 	
 	public sideflip()
 	{
@@ -97,6 +124,7 @@ public final class sideflip
 			input1Player.setFont(customFont);
 			input2Player.setFont(customFont);
 			input0Player.setFont(customFont);
+
 			control.add(input0Player, gbc2);
 			gbc2.gridx++;
 			control.add(input1Player, gbc2);
@@ -158,6 +186,56 @@ public final class sideflip
 			gbc2.gridx=1;
 			gbc2.gridy=1;
 			
+			control2.add(comp1, gbc2);
+			gbc2.gridy++;
+			control2.add(hashTable1, gbc2);
+			gbc2.gridy++;
+			control2.add(alphaBeta1, gbc2);
+			gbc2.gridy++;
+			control2.add(posEval1, gbc2);
+			gbc2.gridy++;
+			control2.add(qSearch1, gbc2);
+			
+			gbc2.gridy=1;
+			gbc2.gridx++;
+			control2.add(new JLabel("        "),gbc2);
+			gbc2.gridx++;
+			
+			control2.add(comp2, gbc2);
+			gbc2.gridy++;
+			control2.add(hashTable2, gbc2);
+			gbc2.gridy++;
+			control2.add(alphaBeta2, gbc2);
+			gbc2.gridy++;
+			control2.add(posEval2, gbc2);
+			gbc2.gridy++;
+			control2.add(qSearch2, gbc2);
+			
+			DefaultListener computerSettingAction = new DefaultListener()
+			{
+				public void actionPerformed(ActionEvent e)
+				{
+					updateComputerSetting();
+				}
+			};
+			
+			hashTable1.addActionListener(computerSettingAction);
+			alphaBeta1.addActionListener(computerSettingAction);
+			posEval1.addActionListener(computerSettingAction);
+			qSearch1.addActionListener(computerSettingAction);
+			
+			hashTable2.addActionListener(computerSettingAction);
+			alphaBeta2.addActionListener(computerSettingAction);
+			posEval2.addActionListener(computerSettingAction);
+			qSearch2.addActionListener(computerSettingAction);
+			
+			
+			gbc2.gridx++;
+			gbc2.gridy=1;
+			control2.add(new JLabel("        "),gbc2);
+			gbc2.gridx++;	
+			
+			
 			// Undo Button //
 			JButton undo = new JButton("Undo");
 			undo.setBackground(Color.decode("#547A95"));
@@ -182,7 +260,6 @@ public final class sideflip
 			redo.setFont(customFont);
 			redo.setForeground(Color.decode("#E8EDF2"));
 			control2.add(redo, gbc2);
-			gbc2.gridx++;
 			redo.addActionListener(
 					new DefaultListener()
 					{
@@ -191,8 +268,10 @@ public final class sideflip
 			);
 			
 			// Space //
+			gbc2.gridy++;
 			control2.add(new JLabel("   "),gbc2);
-			gbc2.gridx++;
+			gbc2.gridy++;
+			gbc2.gridx-=2;
 			
 			// Save Button //
 			JButton save = new JButton("Save");
@@ -329,6 +408,7 @@ public final class sideflip
 		}
 		
 		// Initial game state //
+		Random rand = new Random();
 		points[1] = 0;
 		points[2] = 0;
 		turn = 1;
@@ -336,6 +416,13 @@ public final class sideflip
 		selY=-1;
 		history.clear();
 		movep=0;
+		hash1 = 0;
+		hash2 = 0;
+		randH1 = new int[n][n][3];
+		randH2 = new long[n][n][3];
+		H = new long[hm1][4];
+		
+		nodeCount=0;
 				
 		// Make Board //
 		cells = new JPanel[n][n];
@@ -387,6 +474,17 @@ public final class sideflip
 					}
 			);
 			
+			// initialize random h1 and h2 for each cell
+			for(int i=1; i<=2; i++)
+			{
+				int h1 = rand.nextInt();
+				long h2 = rand.nextLong();
+				randH1[r][c][i] = h1;
+				randH2[r][c][i] = h2;
+			}
+			randH1[r][c][0] = randH1[r][c][1] ^ randH1[r][c][2];
+			randH2[r][c][0] = randH2[r][c][1] ^ randH2[r][c][2];
+			
 		}
 		int boardwidth=board.getPreferredSize().width;
 		
@@ -396,13 +494,16 @@ public final class sideflip
 		// Start the game //
 		int center = n/2;
 		labels[center-1][center-1].setText("<html><div style='font-size: 42; color: #7B2525;'>✖</div></html>");
-		boardState[center-1][center-1] = 1;
+		placePiece(center-1, center-1, 1);
+		
 		labels[center-1][center].setText("<html><div style='font-size: 42; color: #607456; font-weight: bold;'>●</div></html>");
-		boardState[center-1][center] = 2;
+		placePiece(center, center-1, 2);
+		
 		labels[center][center-1].setText("<html><div style='font-size: 42; color: #607456; font-weight: bold;'>●</div></html>");
-		boardState[center][center-1] = 2;
+		placePiece(center-1, center, 2);
+		
 		labels[center][center].setText("<html><div style='font-size: 42; color: #7B2525;'>✖</div></html>");
-		boardState[center][center] = 1;
+		placePiece(center, center, 1);
 		
 		updatePoint();
 		updateUI();
@@ -410,6 +511,8 @@ public final class sideflip
 				   +"Choose your piece</div>");
 		game.requestFocus(); // to remove focus from form elements
 		history.add(new int[13]);
+		
+		updateComputerSetting();
 	}
 	
 	private void updateUI()
@@ -435,11 +538,24 @@ public final class sideflip
 	private void placePiece(int x, int y, int player)
 	{
 		boardState[y][x] = player;
+		hash1 ^= randH1[y][x][player];
+		hash2 ^= randH2[y][x][player];
 	}
 	
 	private void resetPiece(int x, int y)
 	{
+		int num = boardState[y][x];
+		if(num == 0) return;
+		hash1 ^= randH1[y][x][num];
+		hash2 ^= randH2[y][x][num];
 		boardState[y][x]=0;
+	}
+	
+	private void flipPiece(int x, int y, int player)
+	{
+		boardState[y][x] = player;
+		hash1 ^= randH1[y][x][0];
+		hash2 ^= randH2[y][x][0];
 	}
 	
 	private void handleClick(int x, int y)
@@ -515,7 +631,7 @@ public final class sideflip
 					num_oponent+=1;
 					labels[adjY][adjX].setText("");
 					labels[adjY][adjX].setText(turn==1 ? "<html><div style='font-size: 42; color: #7B2525;'>✖</div></html>" : "<html><div style='font-size: 42; color: #607456; font-weight: bold;'>●</div></html>");
-					placePiece(adjX, adjY, turn);
+					flipPiece(adjX, adjY, turn);
 					currentMove[counter] = turn;
 				}
 			}
@@ -566,6 +682,7 @@ public final class sideflip
 		int newY = currentState[3];
 		
 		labels[prevY][prevX].setText("");
+		resetPiece(prevX, prevY);
 		labels[prevY][prevX].setText(prevTurn==1 ? "<html><div style='font-size: 42; color: #7B2525;'>✖</div></html>": "<html><div style='font-size: 42; color: #607456; font-weight: bold;'>●</div></html>");
 		placePiece(prevX, prevY, prevTurn);
 		labels[newY][newX].setText("");
@@ -582,7 +699,7 @@ public final class sideflip
 			{
 				labels[dy][dx].setText("");
 				labels[dy][dx].setText(3-currentState[counter]==1 ? "<html><div style='font-size: 42; color: #7B2525;'>✖</div></html>": "<html><div style='font-size: 42; color: #607456; font-weight: bold;'>●</div></html>");
-				placePiece(dx, dy, 3-currentState[counter]);
+				flipPiece(dx, dy, 3-currentState[counter]);
 				counter++;
 			}
 			
@@ -610,6 +727,7 @@ public final class sideflip
 			resetPiece(prevX, prevY);
 		}
 		labels[newY][newX].setText(turn==1 ? "<html><div style='font-size: 42; color: #7B2525;'>✖</div></html>" : "<html><div style='font-size: 42; color: #607456; font-weight: bold;'>●</div></html>");
+		resetPiece(newX, newY);
 		placePiece(newX, newY, turn);
 		int counter = 4;
 		for(int r=-1; r<=1; r++) for(int c=-1; c<=1; c++)
@@ -622,7 +740,7 @@ public final class sideflip
 			{
 				labels[dy][dx].setText("");
 				labels[dy][dx].setText(currentState[counter]==1 ? "<html><div style='font-size: 42; color: #7B2525;'>✖</div></html>" : "<html><div style='font-size: 42; color: #607456; font-weight: bold;'>●</div></html>");
-				placePiece(dx, dy, currentState[counter]);
+				flipPiece(dx, dy, currentState[counter]);
 				counter++;
 			}
 			
@@ -892,6 +1010,19 @@ public final class sideflip
 		}
 	}
 	
+	private void updateComputerSetting()
+	{
+		isHashTable[1] = hashTable1.isSelected();
+		isAlphaBeta[1] = alphaBeta1.isSelected();
+		isPosEval[1] = posEval1.isSelected();
+		isQSearch[1] = qSearch1.isSelected();
+		
+		isHashTable[2] = hashTable2.isSelected();
+		isAlphaBeta[2] = alphaBeta2.isSelected();
+		isPosEval[2] = posEval2.isSelected();
+		isQSearch[2] = qSearch2.isSelected();
+	}
+	
 	private void triggerComputerTurn()
 	{
 		if(turn!=computerTurn) return;
@@ -903,8 +1034,22 @@ public final class sideflip
 			{
 				try 
 				{ 
-					long v=eval(0, 4, -INF-1, INF+1);
-					System.out.println(Arrays.toString(bestMove)+": "+v+"\n---"); 
+					long startTime = System.nanoTime();
+
+					long v = eval(maxdepth, -INF-1, INF+1);
+
+					long endTime = System.nanoTime();
+
+					double timeTaken = (endTime - startTime) / 1_000_000.0;
+
+					System.out.println("Computer " + computerTurn);
+					System.out.println("Best Move: " + Arrays.toString(bestMove));
+					System.out.println("Evaluation: " + v);
+					System.out.println("Nodes Explored: " + nodeCount);
+					System.out.printf("Time Taken: %.3f ms%n", timeTaken);
+					System.out.println("------------------------");
+
+					nodeCount = 0;
 				} 
 				catch(Exception e) { }
 				return null;
@@ -935,7 +1080,7 @@ public final class sideflip
 		int[] best2Moves = getBest2Moves();
 		
 		
-		return pieceDiff * 100 + best2Moves[0] + best2Moves[1];
+		return pieceDiff * 100 + best2Moves[0] - best2Moves[1];
 	}
 	
 	private int[] countAdjPieces(int x, int y)
@@ -1009,7 +1154,7 @@ public final class sideflip
 			{
 				if(boardState[adjY][adjX]==oponent)
 				{
-					placePiece(adjX, adjY, turn);
+					flipPiece(adjX, adjY, turn);
 					move[counter] = turn;
 				}
 			}
@@ -1030,6 +1175,7 @@ public final class sideflip
 		int newY = move[3];
 		int prevTurn = move[12];
 		
+		resetPiece(prevX, prevY);
 		placePiece(prevX, prevY, prevTurn);
 		resetPiece(newX, newY);
 		
@@ -1042,7 +1188,7 @@ public final class sideflip
 			if(move[counter]==0) counter++;
 			else 
 			{
-				placePiece(dx, dy, 3-move[counter]);
+				flipPiece(dx, dy, 3-move[counter]);
 				counter++;
 			}
 			
@@ -1050,11 +1196,46 @@ public final class sideflip
 		turn = prevTurn;
 	}
 	
-	private long eval(int depth, int maxdepth, long a, long b)
+	private long eval(int depth, long a, long b)
 	{
+		if(!isAlphaBeta[computerTurn])
+		{
+			a = -INF-1;
+			b = INF+1;
+		}
+		
 		int PlayerPoint = 0;
 		int OpponentPoint = 0;
 		ArrayList<int[]> possibleMove = new ArrayList<int[]>();
+		
+		int hv1 = (hash1*21+depth)*3+turn;
+		long hv2 = (hash2*21+depth)*3+turn;
+		
+		int index = Math.abs(hv1%hm1);
+		
+	    long originalA = a;
+	    long originalB = b;
+		
+		if(isHashTable[computerTurn] && depth<maxdepth && H[index][0]==hv2)
+		{
+			long storedA = H[index][1];
+	        long storedB = H[index][2];
+	        long storedValue = H[index][3];
+
+	        // The previous evaluation was exact
+	        if(storedValue > storedA && storedValue < storedB)
+	            return storedValue;
+
+	        // Upper bound: enough to return alpha
+	        if(isAlphaBeta[computerTurn] && storedValue <= storedA && storedValue <= a)
+	            return a;
+
+	        // Lower bound: enough to return beta
+	        if(isAlphaBeta[computerTurn] && storedValue >= storedB && storedValue >= b)
+	            return b;
+		}
+		
+		nodeCount++;
 		
 		// LOOKING FOR POSSIBLE MOVE
 		for(int r=0; r<n; r++) for(int c=0; c<n; c++)
@@ -1104,17 +1285,17 @@ public final class sideflip
 		}
 		
 		// CHECK IF WIN OR LOOSE
-		if(PlayerPoint==0) return -INF;
-		if(OpponentPoint==0) return INF;
+		if(PlayerPoint==0) return -n*n*100;
+		if(OpponentPoint==0) return n*n*100;
 		if(PlayerPoint+OpponentPoint==n*n)
 		{
-			if(PlayerPoint>OpponentPoint) return INF;
-			else if(OpponentPoint>PlayerPoint) return -INF;
+			if(PlayerPoint>OpponentPoint) return evalpos();
+			else if(OpponentPoint>PlayerPoint) return -evalpos();
 			else return 0;
 		}
 		
 		// SIMULATE ALL THE POSSIBLE MOVE
-		if(depth==maxdepth) return evalpos();
+		if(depth==0) return evalpos();
 		long high = a;
 		
 		for(int[] m: possibleMove)
@@ -1123,15 +1304,15 @@ public final class sideflip
 			long v;
 			
 			simulateMove(m);
-			if(turn == turnBeforeMove) v = eval(depth+1, maxdepth, high, b);
-			else v = -eval(depth+1, maxdepth, -b, -high);
+			if(turn == turnBeforeMove) v = eval(depth-1, high, b);
+			else v = -eval(depth-1, -b, -high);
 			simulateUndo(m);
 			
-			if(depth==0) { System.out.println(Arrays.toString(m)+": "+v); }
+			if(depth==0) { System.out.println(Arrays.toString(m)+": "+v+" "); }
 			if(v>high)
 			{
 				high = v;
-				if(depth==0)
+				if(depth==maxdepth)
 				{
 					bestMove[0] = m[0];
 					bestMove[1] = m[1];
@@ -1140,7 +1321,19 @@ public final class sideflip
 				}
 			}
 			
-			if(high>=b) return b;
+			if(isAlphaBeta[computerTurn] && high>=b)
+			{
+				high = b;
+				break;
+			}
+		}
+		
+		if(isHashTable[computerTurn]) 
+		{
+		    H[index][0] = hv2;
+		    H[index][1] = originalA;
+		    H[index][2] = originalB;
+		    H[index][3] = high;
 		}
 		
 		return high;
